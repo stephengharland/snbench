@@ -13,7 +13,7 @@
         "jsn eval"
     ],
     "search_commands": [
-        "jsn discover"
+        "jsn find"
     ],
     "raw_commands": ["jsn rest"],
     "guards": [

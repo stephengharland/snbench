@@ -7,12 +7,12 @@ import { report } from '../lib/report.mjs'
 const use = (id, command) => ({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name: 'Bash', input: { command } }] } })
 const result = (id, content) => ({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, content }] } })
 const out = (...l) => l.map((x) => JSON.stringify(x)).join('\n')
-const jsn = { tool: 'jsn', search_commands: ['jsn discover'] }
+const jsn = { tool: 'jsn', search_commands: ['jsn find'] }
 
 test('help, searches and refused commands are counted, and help after the first real command is not help before work', () => {
     const rec = discovery(out(
         use('1', 'jsn --help | head -40'), result('1', 'x'.repeat(100)),
-        use('2', 'jsn discover sla breach'), result('2', [{ type: 'text', text: 'y'.repeat(20) }]),
+        use('2', 'jsn find sla breach'), result('2', [{ type: 'text', text: 'y'.repeat(20) }]),
         use('3', 'jsn incident list'), result('3', '{"ok":false,"error":"Unknown command: incident list","code":"usage_error"}'),
         use('4', 'jsn incidents list --help'), result('4', 'z'.repeat(5)),
         use('5', 'jsn incidents list --limit 1'), result('5', '[]'),
@@ -58,7 +58,7 @@ test('each accepted command is put down to the most specific place the agent had
     const rec = discovery(out(
         use('1', 'jsn --help'), result('1', '  CORE  incidents changes, scopes'),
         use('2', 'jsn records --help; jsn acls --help'), result('2', 'list get'),
-        use('3', 'jsn discover sla'), result('3', 'jsn slas why <task>'),
+        use('3', 'jsn find sla'), result('3', 'jsn slas why <task>'),
         use('4', 'jsn records get --table x && jsn changes list'), result('4', '{"breadcrumbs":["jsn changes show CHG1"]}'),
         use('5', 'jsn slas why INC1'), result('5', '{}'),
         use('6', 'jsn changes show CHG1'), result('6', '{}'),
