@@ -26,7 +26,7 @@ test('CLI rejects missing model, unsupported adapter, command override and runne
         for (const model of ['haiku', '/model', 'provider/', 'provider/model#', 'provider/model#a#b', 'provider/model name', ' provider/model']) {
             assert.match(run(['--agent', 'opencode', '--adapter', 'jsn', '--model', model]), /requires --model provider\/model/, model)
         }
-        assert.match(run(['--agent', 'opencode', '--adapter', 'curl', '--model', 'deepseek/deepseek-flash']), /only the jsn/)
+        assert.match(run(['--agent', 'opencode', '--adapter', 'onlyflows', '--model', 'deepseek/deepseek-flash']), /without MCP/)
         assert.match(run(['--agent', 'opencode', '--adapter', 'jsn', '--agent-cmd', 'ignored']), /only supported with Claude/)
         const prior = join(dir, 'prior.json')
         writeFileSync(prior, JSON.stringify({ adapter: 'jsn', track: 'agent', model: 'deepseek/deepseek-flash', agent_runner: 'claude' }))
@@ -66,7 +66,8 @@ test('policy denies baseline and external actions; unsupported adapters rejected
     assert.ok(rules.some(r => r.action === 'external_directory' && r.effect === 'deny'))
     assert.ok(rules.some(r => r.action === 'shell' && r.resource === 'jsn *' && r.effect === 'allow'))
     assert.throws(() => validateOpenCode(adapter), /requires --model/)
-    assert.throws(() => validateOpenCode({ name: 'curl' }, 'x/y'), /only the jsn/)
+    validateOpenCode({ name: 'curl', bin: 'curl', allowed_tools: ['Bash(curl:*)'] }, 'x/y')
+    assert.ok(openCodeConfig({ name: 'curl', bin: 'curl', allowed_tools: ['Bash(curl:*)'] }).permissions.some(r => r.action === 'shell' && r.resource === 'curl *' && r.effect === 'allow'))
     assert.throws(() => validateOpenCode({ ...adapter, mcp: 'x' }, 'x/y'), /without MCP/)
 })
 
