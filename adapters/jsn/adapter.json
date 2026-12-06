@@ -10,10 +10,9 @@
         "Edit(./**)"
     ],
     "script_commands": [
-        "jsn eval",
-        "jsn fixscripts run",
-        "jsn fixscript run"
+        "jsn eval"
     ],
+    "fix_script_commands": ["jsn fixscripts run", "jsn fixscript run"],
     "search_commands": [
         "jsn find"
     ],
