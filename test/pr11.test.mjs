@@ -157,7 +157,7 @@ test('with the installer on, sn signs in under its own config folder, and an sn 
     const { installTools } = await import('../lib/adapter-auth.mjs')
     const home = realpathSync(mkdtempSync(join(tmpdir(), 'snbench-install-sn-'))), bin = join(home, '.cache', 'snbench', 'tools', 'bin'), log = join(home, 'calls.log')
     mkdirSync(bin, { recursive: true })
-    const stub = `#!/bin/sh\necho "sn $* | dir=$SN_CONFIG_DIR" >> "${log}"\nexit 0\n`
+    const stub = `#!/bin/sh\ncat >/dev/null\necho "sn $* | dir=$SN_CONFIG_DIR" >> "${log}"\nexit 0\n`
     writeFileSync(join(bin, 'sn'), stub); chmodSync(join(bin, 'sn'), 0o755)
     try {
         const PATH = `${bin}:/usr/bin:/bin`, env = { HOME: home, PATH, SNB_INSTANCE: 'https://dev000001.service-now.com', SNB_USER: 'admin', SNB_PASSWORD: 'x' }
