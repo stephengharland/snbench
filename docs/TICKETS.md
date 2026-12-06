@@ -128,9 +128,9 @@ the run exits; a crashed run's lanes come free as soon as another run looks) and
 once, one per lane. After each attempt the lane user's selection goes back to its own set, in
 Global. An adapter signs in as the lane user through `lane_env` (see docs/ADAPTERS.md): jsn reads
 `SN_USERNAME`/`SN_PASSWORD`; curl and onlyflows take `SNB_AUTH` or `SNB_USER`/`SNB_PASSWORD`; sn
-signs in from a profile its lane wrapper stores in the lane's own `SN_CONFIG_DIR`. Tools that only
-sign in from a stored profile (now-sdk, snu) are refused on the v2 agent track until their adapter
-gains a `lane_env`.
+signs in from a profile its lane wrapper stores in the lane's own `SN_CONFIG_DIR`; now-sdk takes
+`SN_SDK_USER`/`SN_SDK_USER_PWD` in its CI mode. snu is refused on the v2 agent track: its only session
+comes from a browser tab signed in with the SN Utils extension.
 
 `run --jobs N`, in place of `--lanes`, makes N temporary lanes for that one run (Jace Benson's
 parallel workers from #11): users named `snb_<run>_w1` and up, with the same roles, an update set
