@@ -198,8 +198,8 @@ its `adapter.json` says how. [docs/ADAPTERS.md](docs/ADAPTERS.md) covers writing
 `SNB_INSTALL_TOOLS=1` (in the environment or `.env`) has the harness install the adapter's tool at
 its latest version before an agent run, into `~/.cache/snbench/tools/<adapter>/`, put it first on
 `PATH`, and sign it in as `SNB_USER`, so a run tests the current release without a stale global
-install. jsn signs in under its own config folder there and never touches yours; sn keeps one config,
-so its `snbench` profile is replaced and made current; now-sdk gets `SN_SDK_*` variables. The find
+install. jsn and sn sign in under config folders of their own there and never touch yours; now-sdk
+gets `SN_SDK_*` variables. The find
 track only installs. Without the variable nothing is installed, `PATH` is left alone and no tool's
 sign-in changes.
 

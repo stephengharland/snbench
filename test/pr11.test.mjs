@@ -149,3 +149,18 @@ test('the installer stays off without SNB_INSTALL_TOOLS=1; on, it installs into 
         assert.doesNotMatch(on, /^jsn auth \S+ .*\| XDG= \|/m, 'no sign-in change outside its own folder')
     } finally { mock.close(); rmSync(home, { recursive: true, force: true }) }
 })
+
+test('with the installer on, sn signs in under its own config folder, never the saved profiles', async () => {
+    const { installTools } = await import('../lib/adapter-auth.mjs')
+    const home = realpathSync(mkdtempSync(join(tmpdir(), 'snbench-install-sn-'))), stubs = join(home, 'stubs'), log = join(home, 'calls.log')
+    mkdirSync(stubs)
+    writeFileSync(join(stubs, 'sn'), `#!/bin/sh\necho "sn $* | dir=$SN_CONFIG_DIR" >> "${log}"\nexit 0\n`); chmodSync(join(stubs, 'sn'), 0o755)
+    try {
+        const extra = installTools({ name: 'sn' }, { env: { HOME: home, PATH: `${stubs}:/usr/bin:/bin`, SNB_INSTANCE: 'https://dev000001.service-now.com', SNB_USER: 'admin', SNB_PASSWORD: 'x' } })
+        const config = join(home, '.cache', 'snbench', 'tools', 'sn', 'config')
+        assert.deepEqual(extra, { SN_CONFIG_DIR: config })
+        const calls = readFileSync(log, 'utf8').trim().split('\n')
+        assert.ok(calls.some((c) => c.startsWith('sn profile add snbench ')))
+        assert.ok(calls.filter((c) => c.startsWith('sn profile')).every((c) => c.endsWith(`dir=${config}`)), calls.join('\n'))
+    } finally { rmSync(home, { recursive: true, force: true }) }
+})
