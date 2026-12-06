@@ -1,0 +1,16 @@
+#!/bin/sh
+# For v2 runs, put this folder first on PATH, ahead of the real sn. sn takes no credentials from the environment and
+# keeps its profiles in one config folder, so lane_env points SN_CONFIG_DIR at the lane's own folder, and on the first
+# call in a lane this stores a basic profile for the lane's user there. The profiles in sn's usual folder are never
+# read or changed. One agent works in a lane at a time, so the profile is its own.
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+PATH=$(printf %s "$PATH" | tr : '\n' | grep -vxF "$here" | paste -sd: -); export PATH
+if [ -n "$SN_CONFIG_DIR" ] && [ -n "$SNB_LANE_USER" ]; then
+    # sn checks the password with the instance before it saves the profile; a failed call leaves none, so the next call tries again.
+    if ! grep -q '^default_profile' "$SN_CONFIG_DIR/config.toml" 2>/dev/null; then
+        mkdir -p "$SN_CONFIG_DIR" || exit 1
+        err=$( (umask 077; printf '%s\n' "$SNB_LANE_PASSWORD" | sn profile add lane --instance "$SNB_LANE_INSTANCE" --username "$SNB_LANE_USER" --auth basic --password-stdin 2>&1 >/dev/null) ) && sn profile use lane >/dev/null 2>&1 </dev/null || { echo "sn: could not store a profile for $SNB_LANE_USER in this lane: $err" >&2; exit 1; }
+    fi
+    unset SNB_LANE_USER SNB_LANE_PASSWORD SNB_LANE_INSTANCE
+fi
+exec sn "$@"
