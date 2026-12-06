@@ -153,18 +153,23 @@ test('the installer stays off without SNB_INSTALL_TOOLS=1; on, it installs into 
     } finally { mock.close(); rmSync(home, { recursive: true, force: true }) }
 })
 
-test('with the installer on, sn signs in under its own config folder, never the saved profiles', async () => {
+test('with the installer on, sn signs in under its own config folder, and an sn in tools/bin stays in place and first on PATH', async () => {
     const { installTools } = await import('../lib/adapter-auth.mjs')
-    const home = realpathSync(mkdtempSync(join(tmpdir(), 'snbench-install-sn-'))), stubs = join(home, 'stubs'), log = join(home, 'calls.log')
-    mkdirSync(stubs)
-    writeFileSync(join(stubs, 'sn'), `#!/bin/sh\necho "sn $* | dir=$SN_CONFIG_DIR" >> "${log}"\nexit 0\n`); chmodSync(join(stubs, 'sn'), 0o755)
+    const home = realpathSync(mkdtempSync(join(tmpdir(), 'snbench-install-sn-'))), bin = join(home, '.cache', 'snbench', 'tools', 'bin'), log = join(home, 'calls.log')
+    mkdirSync(bin, { recursive: true })
+    const stub = `#!/bin/sh\necho "sn $* | dir=$SN_CONFIG_DIR" >> "${log}"\nexit 0\n`
+    writeFileSync(join(bin, 'sn'), stub); chmodSync(join(bin, 'sn'), 0o755)
     try {
-        const extra = installTools({ name: 'sn' }, { env: { HOME: home, PATH: `${stubs}:/usr/bin:/bin`, SNB_INSTANCE: 'https://dev000001.service-now.com', SNB_USER: 'admin', SNB_PASSWORD: 'x' } })
+        const PATH = `${bin}:/usr/bin:/bin`, env = { HOME: home, PATH, SNB_INSTANCE: 'https://dev000001.service-now.com', SNB_USER: 'admin', SNB_PASSWORD: 'x' }
+        const extra = installTools({ name: 'sn' }, { env })
         const config = join(home, '.cache', 'snbench', 'tools', 'sn', 'config')
         assert.deepEqual(extra, { SN_CONFIG_DIR: config })
         const calls = readFileSync(log, 'utf8').trim().split('\n')
         assert.ok(calls.some((c) => c.startsWith('sn profile add snbench ')))
         assert.ok(calls.filter((c) => c.startsWith('sn profile')).every((c) => c.endsWith(`dir=${config}`)), calls.join('\n'))
+        assert.deepEqual(installTools({ name: 'sn' }, { env, signIn: false }), {}, 'v2 leaves sign-in to the lane wrapper')
+        assert.equal(env.PATH, PATH, 'nothing is put ahead of the sn already on PATH')
+        assert.equal(readFileSync(join(bin, 'sn'), 'utf8'), stub, 'the sn binary is left as it was')
     } finally { rmSync(home, { recursive: true, force: true }) }
 })
 
