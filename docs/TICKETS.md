@@ -99,9 +99,10 @@ buys three things:
 the run exits; a crashed run's lanes come free as soon as another run looks) and runs N attempts at
 once, one per lane. After each attempt the lane user's selection goes back to its own set, in
 Global. An adapter signs in as the lane user through `lane_env` (see docs/ADAPTERS.md): jsn reads
-`SN_USERNAME`/`SN_PASSWORD`; curl and onlyflows take `SNB_AUTH` or `SNB_USER`/`SNB_PASSWORD`. Tools
-that only sign in from a stored profile (sn, now-sdk, snu) are refused on the v2 agent track until
-their adapter gains a `lane_env`.
+`SN_USERNAME`/`SN_PASSWORD`; curl and onlyflows take `SNB_AUTH` or `SNB_USER`/`SNB_PASSWORD`; sn
+signs in from a profile its lane wrapper stores in the lane's own `SN_CONFIG_DIR`. Tools that only
+sign in from a stored profile (now-sdk, snu) are refused on the v2 agent track until their adapter
+gains a `lane_env`.
 
 ## Locks
 
