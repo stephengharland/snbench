@@ -266,6 +266,10 @@ test('the v2 report totals checks by capability, worst first, and refuses mixed 
     ]
     const text = ticketReport([run('required-optional-v2', a)])
     assert.match(text, /\| journal-write \| 1\/2 \|\n\| audit-history \| 2\/2 \|/)
-    assert.match(text, /Multi-session attempts: 1; gates passed per attempt: 2\./)
+    assert.match(text, /Gates passed per multi-session attempt: run 1: 2\./)
+    // Two runs are never added together: a column each, worst first on their mean, '-' where a run has no such check.
+    const two = ticketReport([run('required-optional-v2', a), run('required-optional-v2', [{ task: 'z', attempt: 1, score: 0, checks: [{ ok: false, cap: 'audit-history' }, { ok: false, cap: 'atf-run' }] }])])
+    assert.match(two, /\| Capability \(v1 task\) \| Run 1 \| Run 2 \|\n\| --- \| --- \| --- \|\n\| atf-run \| - \| 0\/1 \|\n\| audit-history \| 2\/2 \| 0\/1 \|\n\| journal-write \| 1\/2 \| - \|/)
+    assert.match(two, /run 1: 2\./)
     assert.throws(() => ticketReport([run('required-optional-v2', a), run(undefined, a)]), /grading versions/)
 })
