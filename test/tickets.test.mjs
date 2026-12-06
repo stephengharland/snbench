@@ -49,8 +49,10 @@ test('ticket inventory is opt-in and leaves the 48 operation tasks alone', async
     const old = await exec(process.execPath, [bin, 'list'])
     assert.equal(old.stdout.trim().split('\n').length, 48)
     const v2 = await exec(process.execPath, [bin, 'list', '--task-set', 'v2'])
-    assert.equal(v2.stdout.trim().split('\n').length, 21)
+    // At most 20 tickets in the suite (Steve, 6 Dec 2026); parked ones keep their files and tests but leave the list.
+    assert.equal(v2.stdout.trim().split('\n').length, 20)
     for (const id of PILOT) assert.match(v2.stdout, new RegExp(id))
+    for (const id of ['ticket-outage','ticket-licence-true-up','ticket-vendor-app','ticket-import-damage']) assert.ok(!v2.stdout.includes(id), `${id} is parked`)
     assert.ok(!v2.stdout.includes('query-filtered'))
     await assert.rejects(exec(process.execPath, [bin, 'list', '--task-set', 'unknown']), /Unknown task set/)
 })
