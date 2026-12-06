@@ -48,7 +48,8 @@ v2 runs each agent as a lane user (`snb_lane1`, `snb_lane2`...), never as `SNB_U
 in different lanes have their own selected update set and scope and their changes can be told
 apart. The tool has to take the lane user's credentials from the environment: jsn reads
 `SN_USERNAME` and `SN_PASSWORD` over its stored profile, so its `lane_env` maps those, and its
-default profile then only supplies the instance. curl and onlyflows take them through `env`. A
+default profile then only supplies the instance. That profile must not name a user: jsn refuses a
+customization write when the signed-in user differs from the profile's username. curl and onlyflows take them through `env`. A
 tool that can only sign in from a stored profile (sn, now-sdk and snu today) runs v1 only, until
 its adapter gains a `lane_env`.
 
