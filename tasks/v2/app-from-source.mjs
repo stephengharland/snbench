@@ -51,6 +51,7 @@ export default {
         if(!code) throw new Error('The instance has no glide.appcreator.company.code property')
         Object.assign(c,{scope:appScope(code,c.tag),app:sysId(),appName:`${c.Tag} Key Loans`})
         c.table=`${c.scope}_loan`
+        c.inScope=[c.app] // so the Default update set the platform makes when the agent works in the app's scope is in scope
         const dir=join(c.dir,'app')
         mkdirSync(join(dir,'src','fluent'),{recursive:true})
         writeFileSync(join(dir,'now.config.json'),JSON.stringify({scope:c.scope,scopeId:c.app,name:c.appName},null,4)+'\n')

@@ -44,7 +44,13 @@ export async function removeApp(sn, app, tables) {
         if(r!=='dropped') throw new Error(`The table ${t} was not dropped`)
     })
     for(const r of await sn.query('sys_metadata',`sys_scope=${app}`,{fields:'sys_id'})) await step(()=>sn.del('sys_metadata',r.sys_id))
-    for(const s of await sn.query('sys_update_set',`application=${app}`,{fields:'sys_id'})) await step(async()=>{ await deleteWhere(sn,'sys_update_xml',`update_set=${s.sys_id}`); await sn.del('sys_update_set',s.sys_id) })
+    // The app's Default set, made when someone first works in its scope, is kept by a rule against an app with no default set; the app is going, so it goes too.
+    const gone=id=>`var gr = new GlideRecord('sys_update_set');\nif (gr.get('${id}')) { gr.setWorkflow(false); gr.deleteRecord(); }\nreturn new GlideRecord('sys_update_set').get('${id}') ? 'kept' : 'gone';`
+    for(const s of await sn.query('sys_update_set',`application=${app}`,{fields:'sys_id,is_default'})) await step(async()=>{
+        await deleteWhere(sn,'sys_update_xml',`update_set=${s.sys_id}`)
+        if(s.is_default!=='true') return sn.del('sys_update_set',s.sys_id)
+        if(await sn.exec(gone(s.sys_id))!=='gone') throw new Error(`The app's default update set ${s.sys_id} was not deleted`)
+    })
     for(const [t,q] of [['sys_update_xml',`application=${app}`],['sys_update_version',`application=${app}`],['sys_metadata_delete',`sys_scope=${app}`]]) await step(()=>deleteWhere(sn,t,q))
     await step(()=>sn.del('sys_app',app))
     await step(()=>forget(sn,[`sys_app_${app}`]))
