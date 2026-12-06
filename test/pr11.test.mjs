@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { startMock } from './mock.mjs'
 import { client } from '../lib/sn.mjs'
 import { runTask } from '../lib/run.mjs'
-import { setupLanes, findLanes } from '../lib/lanes.mjs'
+import { setupLanes, findLanes, lanePassword } from '../lib/lanes.mjs'
 import { createWorkers, removeWorkers } from '../lib/workers.mjs'
 import tickets from '../tasks/v2/index.mjs'
 import defect from '../tasks/v2/defect-business-rule.mjs'
@@ -88,7 +88,7 @@ test('--jobs workers are lanes in findLanes shape; they are removed after, and a
     const sn = client(mock.url, basic)
     try {
         const lanes = await findLanes(sn, { SNB_INSTANCE: mock.url, SNB_PASSWORD: 'thing' })
-        const ws = await createWorkers(sn, '2026-12-06-ab12', 2)
+        const ws = await createWorkers(sn, '2026-12-06-ab12', 2, { env: { SNB_PASSWORD: 'thing' } })
         assert.deepEqual(ws.map((w) => w.i), [1, 2])
         for (const w of ws) {
             assert.match(w.user_name, WORKER)
@@ -98,14 +98,17 @@ test('--jobs workers are lanes in findLanes shape; they are removed after, and a
             assert.equal(mock.store.find('sys_user_has_role', `user=${w.user}`).length, 1)
         }
         assert.deepEqual(await findLanes(sn, { SNB_INSTANCE: mock.url, SNB_PASSWORD: 'thing' }), lanes, 'workers are not lanes snbench lanes keeps')
+        assert.equal(ws[0].password, lanePassword({ SNB_INSTANCE: mock.url, SNB_PASSWORD: 'thing' }, ws[0].user_name), 'derived, so a resumed run signs in as before')
+        await sn.create('sys_update_xml', { update_set: ws[0].set, name: 'sys_script_abc', payload: '<x/>' }).catch(() => mock.store.insert('sys_update_xml', { update_set: ws[0].set, name: 'sys_script_abc', payload: '<x/>' }))
         const dead = await sn.create('sys_user', { user_name: 'snb_deadbeef_w1', active: 'true' })
         await sn.create('sys_update_set', { name: 'snbench worker snb_deadbeef_w1', state: 'in progress' })
-        const more = await createWorkers(sn, '2026-12-06-cd34', 1)
+        const more = await createWorkers(sn, '2026-12-06-cd34', 1, { env: { SNB_PASSWORD: 'thing' } })
         assert.equal(mock.store.table('sys_user').get(dead.sys_id), undefined, 'the stopped run\'s worker is gone')
         assert.deepEqual(workersLeft(mock).sort(), [...ws, ...more].map((w) => w.user_name).sort(), 'live workers are kept')
         await removeWorkers(sn, [...ws, ...more])
         assert.deepEqual(workersLeft(mock), [])
         assert.deepEqual(mock.store.rows('sys_update_set').filter((s) => s.name.startsWith('snbench worker')), [])
+        assert.deepEqual(mock.store.rows('sys_update_xml').filter((x) => x.update_set === ws[0].set), [], 'its captured updates go with it')
     } finally { mock.close() }
 })
 
@@ -162,5 +165,18 @@ test('with the installer on, sn signs in under its own config folder, never the 
         const calls = readFileSync(log, 'utf8').trim().split('\n')
         assert.ok(calls.some((c) => c.startsWith('sn profile add snbench ')))
         assert.ok(calls.filter((c) => c.startsWith('sn profile')).every((c) => c.endsWith(`dir=${config}`)), calls.join('\n'))
+    } finally { rmSync(home, { recursive: true, force: true }) }
+})
+
+test('on v2 the installer only installs, and puts the tool after the adapter\'s lane wrapper on PATH', async () => {
+    const { installTools } = await import('../lib/adapter-auth.mjs')
+    const home = realpathSync(mkdtempSync(join(tmpdir(), 'snbench-install-v2-'))), stubs = join(home, 'stubs'), log = join(home, 'calls.log')
+    mkdirSync(stubs)
+    for (const name of ['npm', 'jsn']) { writeFileSync(join(stubs, name), `#!/bin/sh\necho "${name} $*" >> "${log}"\nexit 0\n`); chmodSync(join(stubs, name), 0o755) }
+    try {
+        const env = { HOME: home, PATH: `/repo/adapters/jsn/lane:${stubs}:/usr/bin:/bin`, SNB_INSTANCE: 'https://dev000001.service-now.com', SNB_USER: 'admin', SNB_PASSWORD: 'x' }
+        assert.deepEqual(installTools({ name: 'jsn' }, { env, signIn: false }), {})
+        assert.deepEqual(env.PATH.split(':').slice(0, 2), ['/repo/adapters/jsn/lane', join(home, '.cache', 'snbench', 'tools', 'jsn', 'node_modules', '.bin')])
+        assert.doesNotMatch(readFileSync(log, 'utf8'), /^jsn auth/m)
     } finally { rmSync(home, { recursive: true, force: true }) }
 })

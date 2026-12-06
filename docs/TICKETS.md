@@ -117,7 +117,8 @@ their adapter gains a `lane_env`.
 
 `run --jobs N`, in place of `--lanes`, makes N temporary lanes for that one run (Jace Benson's
 parallel workers from #11): users named `snb_<run>_w1` and up, with the same roles, an update set
-each (`snbench worker <user>`) and a random password that is never stored. They are lanes in every
+each (`snbench worker <user>`) and a password derived as the lanes' are, so a resumed run signs in as
+before. They are lanes in every
 other way: the same locks, scheduler, collateral check and cleanup, and `SNB_USER` still seeds and
 verifies. The run removes them, with their roles, preferences and update sets, when it ends, however
 it ends. A run that is killed leaves its workers; the next `--jobs` run on the same machine removes

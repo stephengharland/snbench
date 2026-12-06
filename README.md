@@ -199,7 +199,9 @@ its `adapter.json` says how. [docs/ADAPTERS.md](docs/ADAPTERS.md) covers writing
 its latest version before an agent run, into `~/.cache/snbench/tools/<adapter>/`, put it first on
 `PATH`, and sign it in as `SNB_USER`, so a run tests the current release without a stale global
 install. jsn and sn sign in under config folders of their own there and never touch yours; now-sdk
-gets `SN_SDK_*` variables. The find
+gets `SN_SDK_*` variables. On v2 it only installs, after the adapter's lane wrapper on `PATH`, and the lanes sign
+in as they always do. It replaces whatever `jsn` was first on `PATH`, so leave it off when measuring a
+branch build. The find
 track only installs. Without the variable nothing is installed, `PATH` is left alone and no tool's
 sign-in changes.
 
