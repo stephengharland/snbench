@@ -38,6 +38,21 @@ test('locks are taken all or none, and a held lock is not taken twice', () => {
     both()
 })
 
+test('a lock whose holder has died comes free at the next look; a live holder keeps it', () => {
+    const [dead, live] = [`t-${rand()}`, `t-${rand()}`]
+    for (const [name, pid] of [[dead, 999999], [live, process.pid]]) {
+        mkdirSync(join(tmpdir(), `snbench-${name}.lock`))
+        writeFileSync(join(tmpdir(), `snbench-${name}.lock`, 'pid'), String(pid))
+    }
+    assert.equal(tryLocks([dead]), null, 'the look frees it; the next one takes it')
+    const release = tryLocks([dead])
+    assert.ok(release)
+    release()
+    assert.equal(tryLocks([live]), null)
+    assert.equal(tryLocks([live]), null)
+    rmSync(join(tmpdir(), `snbench-${live}.lock`), { recursive: true, force: true })
+})
+
 test('a lane drops the selection lock, since the selection is its own user\'s, and keeps every other lock', () => {
     assert.deepEqual(taskLocks({ id: 'x', exclusive: 'selection', locks: ['deploy'] }), ['deploy', 'selection'])
     assert.deepEqual(taskLocks({ id: 'x', exclusive: 'selection', locks: ['deploy'] }, {}), ['deploy'])
