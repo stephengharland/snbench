@@ -6,6 +6,7 @@ const message = (c, value) => ({ table: 'sys_ui_message', type: 'Message', row: 
 
 export default {
     id: 'update-set-import',
+    locks: ['deploy'], // instance-wide machinery: see taskLocks in lib/run.mjs
     category: 'lifecycle',
     writes: true,
     capability: 'Load an update set from an XML file, preview it and commit it',

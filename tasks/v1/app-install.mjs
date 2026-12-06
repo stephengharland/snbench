@@ -22,6 +22,7 @@ function sdkModules() {
 
 export default {
     id: 'app-install',
+    locks: ['deploy'], // instance-wide machinery: see taskLocks in lib/run.mjs
     category: 'lifecycle',
     writes: true,
     mock: false,

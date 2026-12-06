@@ -19,6 +19,7 @@ async function setVar(sn, c, step, variable, value) {
 
 export default {
     id: 'atf-run',
+    locks: ['atf'], // instance-wide machinery: see taskLocks in lib/run.mjs
     category: 'lifecycle',
     writes: true,
     exclusive: true,

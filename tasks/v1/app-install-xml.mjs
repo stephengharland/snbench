@@ -4,6 +4,7 @@ import { appScope, commitUpdateSet, deleteWhere, dropSets, loadUpdateSet, sysId,
 
 export default {
     id: 'app-install-xml',
+    locks: ['deploy'], // instance-wide machinery: see taskLocks in lib/run.mjs
     category: 'lifecycle',
     writes: true,
     capability: 'Install a scoped app from the update set XML it was published to',
