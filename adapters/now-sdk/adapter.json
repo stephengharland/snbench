@@ -21,6 +21,12 @@
         "now-sdk explain"
     ],
     "guards": [],
-    "env": [],
+    "env": [
+        "SN_SDK_NODE_ENV",
+        "SN_SDK_AUTH_TYPE",
+        "SN_SDK_INSTANCE_URL",
+        "SN_SDK_USER",
+        "SN_SDK_USER_PWD"
+    ],
     "setup": "npm install -g @servicenow/sdk, then now-sdk auth --add <instance> as the same user as SNB_USER, and make it the default with now-sdk auth --use <alias>."
 }
