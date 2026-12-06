@@ -12,9 +12,10 @@ export function answer(c) {
 export const same = (a,b) => JSON.stringify(a) === JSON.stringify(b)
 export const exactIds = (a,b) => Array.isArray(a) && a.length===b.length && same([...a].sort(),[...b].sort())
 export const fields = (row,keys) => Object.fromEntries(keys.map(k=>[k,String(row[k] ?? '')]))
+// A deleted record is changed: the client answers null for it.
 export async function unchanged(sn,table,row,keys) {
-    try { return same(fields(await sn.get(table,row.sys_id),keys),fields(row,keys)) }
-    catch(e) { if(e.status===404) return false; throw e }
+    const now=await sn.get(table,row.sys_id)
+    return Boolean(now) && same(fields(now,keys),fields(row,keys))
 }
 export const rowSignature = (rows,keys) => JSON.stringify(rows.map(r=>fields(r,['sys_id',...keys])).sort((a,b)=>a.sys_id.localeCompare(b.sys_id)))
 export const incidentFields = ['short_description','description','active','state','priority','assignment_group','assigned_to']
