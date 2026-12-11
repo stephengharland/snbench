@@ -192,6 +192,7 @@ jobs:
           MODEL="${{ inputs.custom_model || inputs.model }}"
           ARGS=(
             run
+            --task-set v1
             --agent opencode
             --adapter "${{ matrix.adapter }}"
             --model "$MODEL"
