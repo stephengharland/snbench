@@ -20,7 +20,7 @@ import tasks from '../tasks/v1/index.mjs'
 import { taskSet, canonicalTaskSet } from '../lib/tasksets.mjs'
 import { ticketMean } from '../lib/ticket-report.mjs'
 import { grading as v2Grading } from '../tasks/v2/support.mjs'
-import { parseArms, sample, capsOf, variantOf, armOrder, compareText } from '../lib/compare.mjs'
+import { parseArms, sample, capsOf, variantOf, armOrder, armPath, compareText } from '../lib/compare.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const VERSION = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version
@@ -182,12 +182,10 @@ async function run(opts) {
     }
 
     const toolEnv = track === 'agent' && process.env.SNB_INSTALL_TOOLS === '1' ? installTools(adapter, { signIn: opts['task-set'] !== 'v2' }) : {}
-    // An arm's tool is the one in its folder, put first on PATH.
-    const armPath = (arm, path = process.env.PATH) => (arm.path ? `${arm.path}:${path}` : path)
     const versionOf = (arm) => {
         if (!adapter.version_cmd) return null
         try {
-            return execSync(adapter.version_cmd, { encoding: 'utf8', timeout: 60000, stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, PATH: armPath(arm) } }).trim().split('\n')[0]
+            return execSync(adapter.version_cmd, { encoding: 'utf8', timeout: 60000, stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, PATH: armPath(arm, process.env.PATH, adapter.name) } }).trim().split('\n')[0]
         } catch {
             return 'unknown'
         }
@@ -248,12 +246,12 @@ async function run(opts) {
     // Each lane's agent signs in as the lane user and works in the lane's update set.
     const laneAgent = (lane, arm) => {
         if (!agent) return agent
-        if (!lane) return arm.path ? { ...agent, env: { ...agent.env, PATH: armPath(arm, agent.env.PATH) } } : agent
-        const vals = { SNB_INSTANCE: sn.instance, SNB_AUTH: lane.sn.auth, SNB_USER: lane.user_name, SNB_PASSWORD: lane.password, LANE_DIR: join(root, `lane-${lane.i}`) }
+        if (!lane) return arm.path ? { ...agent, env: { ...agent.env, PATH: armPath(arm, agent.env.PATH, adapter.name) } } : agent
+        const vals = { SNB_INSTANCE: sn.instance, SNB_AUTH: lane.sn.auth, SNB_USER: lane.user_name, SNB_PASSWORD: lane.password, LANE_DIR: join(root, arm?.name || '', `lane-${lane.i}`) } // per arm: a lane's stored session, and any elevation in it, stays with one arm
         mkdirSync(vals.LANE_DIR, { recursive: true })
         const extra = Object.fromEntries(Object.entries(adapter.lane_env || {}).map(([k, v]) => [k, String(v).replace(/\{(SNB_[A-Z_]+|LANE_DIR)\}/g, (_, name) => vals[name] ?? '')]))
         const env = { ...agentEnv(adapter, vals, runner), ...toolEnv, ...extra }
-        return { ...agent, updateSet: lane.setName, env: { ...env, PATH: armPath(arm, env.PATH) } }
+        return { ...agent, updateSet: lane.setName, env: { ...env, PATH: armPath(arm, env.PATH, adapter.name) } }
     }
     // See dodgy: such an attempt is rerun on fresh records.
     async function executeAttempt(task, n, label, lane, arm) {
