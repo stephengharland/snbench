@@ -8,7 +8,8 @@ import { join } from 'node:path'
 import { startMock } from './mock.mjs'
 import { client } from '../lib/sn.mjs'
 import { runTask, tryLocks, taskLocks, drain, addUsage, rand } from '../lib/run.mjs'
-import { lanePassword, setupLanes, findLanes, holdLane, releaseLane, takeLanes } from '../lib/lanes.mjs'
+import { lanePassword, setupLanes, findLanes, holdLane, releaseLane, takeLanes, pickedSet, pickSet } from '../lib/lanes.mjs'
+import { selectSet, selectedSet } from '../tasks/v2/support.mjs'
 const exec = promisify(execFile)
 const bin = new URL('../bin/snbench.mjs', import.meta.url).pathname
 const admin = (url) => client(url, 'Basic ' + Buffer.from('admin:pw').toString('base64'))
@@ -183,6 +184,98 @@ test('a lane user\'s change outside the ticket fails the collateral check, and w
         rmSync(root, { recursive: true, force: true })
     }
 })
+
+// One lane, with a set made and selected by the lane user through the picker, then deleted, as an attempt that never put
+// its selection back and a teardown that swept its set leave it. The preference row is put back as the old teardown did.
+async function strandedLane() {
+    const mock = await startMock({ port: 0 })
+    const sn = admin(mock.url)
+    await sn.create('sys_user_role', { name: 'admin' })
+    await setupLanes(sn, env(mock.url), 1)
+    const [lane] = await findLanes(sn, env(mock.url))
+    const gone = await sn.create('sys_update_set', { name: 'snbold work', application: 'global', state: 'in progress' })
+    await pickSet(lane.sn, gone.sys_id)
+    await sn.del('sys_update_set', gone.sys_id)
+    const pref = await sn.one('sys_user_preference', `user=${lane.user}^name=sys_update_set`)
+    await sn.update('sys_user_preference', pref.sys_id, { value: lane.set })
+    return { mock, sn, lane }
+}
+
+test('the picker is how a lane user sees its selection: a session keeps its own, and a set that is gone shows as the default', async () => {
+    const { mock, sn, lane } = await strandedLane()
+    try {
+        assert.equal((await pickedSet(lane.sn)).sys_id, lane.set, 'a new session reads the saved row')
+        const other = await sn.create('sys_update_set', { name: 'snbother', application: 'global', state: 'in progress' })
+        await pickSet(lane.sn, other.sys_id)
+        assert.deepEqual(await pickedSet(lane.sn), { sys_id: other.sys_id, name: 'snbother' })
+        assert.equal((await sn.one('sys_user_preference', `user=${lane.user}^name=updateSetForScopeglobal`)).value, other.sys_id, 'the picker saves the choice for Global too')
+        await pickSet(lane.sn, other.sys_id) // already current: the picker would refuse it, so it is not sent
+        await sn.update('sys_update_set', other.sys_id, { state: 'complete' })
+        assert.equal((await pickedSet(lane.sn)).name, 'Default', 'a complete set is no selection')
+        const c = { user: lane.user, lane }
+        assert.equal(await selectedSet(sn, c), (await pickedSet(lane.sn)).sys_id, 'in a lane the checks read the picker, not the row')
+        await selectSet(sn, c, lane.set)
+        assert.equal((await sn.one('sys_user_preference', `user=${lane.user}^name=sys_update_set`)).sys_updated_by, lane.user_name, 'and select through it, as the lane user')
+    } finally {
+        mock.close()
+    }
+})
+
+test('an attempt starts on the lane\'s own set, put back through the picker, and is refused when the picker names another', async () => {
+    const { mock, sn, lane } = await strandedLane()
+    const root = mkdtempSync(join(tmpdir(), 'snbench-lane-reset-'))
+    try {
+        let seen
+        const rec = await runTask(sn, probe(async (lsn, c) => { seen = await pickedSet(c.lane.sn) }), { track: 'oracle', root, lane })
+        assert.equal(rec.score, 1, JSON.stringify(rec))
+        assert.equal(seen.sys_id, lane.set)
+        for (const name of ['sys_update_set', 'updateSetForScopeglobal']) assert.equal((await sn.one('sys_user_preference', `user=${lane.user}^name=${name}`)).value, lane.set, name)
+        const other = await sn.create('sys_update_set', { name: 'snbelsewhere', application: 'global', state: 'in progress' })
+        let solved = false
+        const moved = { ...probe(), async setup(sn, c) { await pickSet(c.lane.sn, other.sys_id) }, async solve() { solved = true } }
+        const refused = await runTask(sn, moved, { track: 'oracle', root, lane })
+        assert.equal(refused.setup_failed, true, JSON.stringify(refused))
+        assert.match(refused.error, /picker names "snbelsewhere", not "snbench lane 1"/)
+        assert.equal(solved, false, 'the attempt never started')
+        assert.equal((await pickedSet(lane.sn)).sys_id, lane.set, 'teardown puts the lane back through the picker')
+    } finally {
+        mock.close()
+        rmSync(root, { recursive: true, force: true })
+    }
+})
+
+// A tool that keeps its session in the lane's folder, as jsn does, reads the picker, then selects the attempt's own set,
+// which teardown deletes. The next attempt in the lane must not inherit that session.
+const KEPT = `const fs=require('fs'),p=require('path'),dir=p.join(process.env.SNB_LANE_DIR,'jsn','servicenow','sessions'),f=p.join(dir,'session');fs.mkdirSync(dir,{recursive:true});
+(async()=>{const url=process.env.SNB_INSTANCE+'/api/now/ui/concoursepicker/updateset',h={Authorization:process.env.SNB_AUTH,Accept:'application/json','Content-Type':'application/json'};
+if(fs.existsSync(f))h.Cookie=fs.readFileSync(f,'utf8');const r=await fetch(url,{headers:h});h.Cookie=h.Cookie||r.headers.get('set-cookie').split(';')[0];fs.writeFileSync(f,h.Cookie);
+fs.writeFileSync('seen.txt',(await r.json()).result.current.name);await fetch(url,{method:'PUT',headers:h,body:JSON.stringify({sysId:fs.readFileSync('set.txt','utf8')})});
+console.log(JSON.stringify({type:'result',num_turns:1,total_cost_usd:0,usage:{input_tokens:1,output_tokens:1}}))})()`
+const keptTicket = {
+    id: 'kept-session', category: 'test', writes: true, grading: { version: 'required-optional-v2', base_credit: 0.25 }, instruction: () => 'Work in your own set.',
+    async setup(sn, c) { c.file('set.txt', (await c.create('sys_update_set', { name: `${c.tag} work`, application: 'global', state: 'in progress' })).sys_id) },
+    async verify(c) { return [{ ok: true, what: `saw ${c.read('seen.txt')}`, required: true }] },
+}
+for (const [what, sessions, second] of [['the harness clears it', ['jsn/servicenow/sessions'], 'snbench lane 1 [Global]'], ['without lane_sessions it carries over', undefined, 'Default [Global]']]) {
+    test(`a tool's kept session from the last attempt in a lane: ${what}`, async () => {
+        const mock = await startMock({ port: 0 })
+        const root = mkdtempSync(join(tmpdir(), 'snbench-kept-'))
+        try {
+            const sn = admin(mock.url)
+            await sn.create('sys_user_role', { name: 'admin' })
+            await setupLanes(sn, env(mock.url), 1)
+            const [lane] = await findLanes(sn, env(mock.url))
+            const laneDir = join(root, 'lane-1')
+            const agent = { runner: 'claude', executable: [process.execPath, '-e', KEPT], timeout: 10, laneDir, env: { PATH: process.env.PATH, SNB_LANE_DIR: laneDir, SNB_INSTANCE: mock.url, SNB_AUTH: lane.sn.auth }, adapter: { name: 'fixture', guide: 'Fixture adapter', allowed_tools: [], ...(sessions ? { lane_sessions: sessions } : {}) } }
+            const seen = []
+            for (const attempt of [1, 2]) seen.push((await runTask(sn, keptTicket, { track: 'agent', root, attempt, agent, lane })).checks[0].what)
+            assert.deepEqual(seen, ['saw snbench lane 1 [Global]', `saw ${second}`])
+        } finally {
+            mock.close()
+            rmSync(root, { recursive: true, force: true })
+        }
+    })
+}
 
 const stepped = (failAt) => ({
     id: 'stepped', category: 'test', writes: true, grading: { version: 'required-optional-v2', base_credit: 0.25 },
