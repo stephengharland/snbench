@@ -91,8 +91,9 @@ async function healthy(sn, log = console.log) {
         throwIfStopping()
         let ok = 0
         let lastErr = ''
-        while (ok < 5) {
-            const r = await fetch(`${sn.instance}/api/now/table/sys_properties?sysparm_limit=1&sysparm_fields=name`, { headers: { Authorization: sn.auth, Accept: 'application/json' }, signal: AbortSignal.timeout(20000) }).catch((e) => { lastErr = e.message; return null })
+        // Each read on a new connection, as every agent CLI call is: a fault on new connections (snow_adc 500s) never shows on a reused one.
+        while (ok < 10) {
+            const r = await fetch(`${sn.instance}/api/now/table/sys_properties?sysparm_limit=1&sysparm_fields=name`, { headers: { Authorization: sn.auth, Accept: 'application/json', Connection: 'close' }, signal: AbortSignal.timeout(20000) }).catch((e) => { lastErr = e.message; return null })
             if (!r?.ok) {
                 if (r) {
                     const body = await r.text().catch(() => '')
@@ -103,7 +104,7 @@ async function healthy(sn, log = console.log) {
             }
             ok++
         }
-        if (ok === 5) return
+        if (ok === 10) return
         if (waited % 60 === 0) log(`\n  instance not answering (${lastErr || 'unknown error'}), waiting (${new Date().toISOString().slice(11, 16)} UTC)`)
         await new Promise((r) => setTimeout(r, 10000))
     }
