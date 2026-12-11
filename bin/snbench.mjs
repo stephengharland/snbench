@@ -252,7 +252,7 @@ async function run(opts) {
         mkdirSync(vals.LANE_DIR, { recursive: true })
         const extra = Object.fromEntries(Object.entries(adapter.lane_env || {}).map(([k, v]) => [k, String(v).replace(/\{(SNB_[A-Z_]+|LANE_DIR)\}/g, (_, name) => vals[name] ?? '')]))
         const env = { ...agentEnv(adapter, vals, runner), ...toolEnv, ...extra }
-        return { ...agent, updateSet: lane.setName, env: { ...env, PATH: armPath(arm, env.PATH, adapter.name) } }
+        return { ...agent, updateSet: lane.setName, laneDir: vals.LANE_DIR, env: { ...env, PATH: armPath(arm, env.PATH, adapter.name) } }
     }
     // See dodgy: such an attempt is rerun on fresh records.
     async function executeAttempt(task, n, label, lane, arm) {
