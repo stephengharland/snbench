@@ -138,7 +138,7 @@ test('the installer stays off without SNB_INSTALL_TOOLS=1; on, it installs into 
     }
     const env = { ...process.env, HOME: home, PATH: `${stubs}:${process.env.PATH}`, SNB_INSTANCE: mock.url, SNB_USER: 'any', SNB_PASSWORD: 'thing' }
     delete env.SNB_INSTALL_TOOLS; delete env.XDG_CONFIG_HOME
-    const run = [bin, 'run', '--adapter', 'jsn', '--agent-cmd', 'true', '--tasks', 'get-by-number', '--out', home]
+    const run = [bin, 'run', '--task-set', 'v1', '--adapter', 'jsn', '--agent-cmd', 'true', '--tasks', 'get-by-number', '--out', home]
     try {
         await exec(process.execPath, run, { cwd: home, env, timeout: 30000 }).catch(() => {})
         const off = existsSync(log) ? readFileSync(log, 'utf8') : ''
