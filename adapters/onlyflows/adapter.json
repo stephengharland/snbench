@@ -9,6 +9,9 @@
         "Write",
         "Edit(./**)"
     ],
+    "guards": [
+        { "kind": "preview", "refusal": "Dry run — no changes made\\. Set confirm to true", "flags": ["confirm"] }
+    ],
     "env": [
         "SNB_USER",
         "SNB_PASSWORD"

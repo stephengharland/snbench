@@ -1,10 +1,15 @@
 {
     "name": "snu",
     "tool": "SN Utils CLI (snu)",
+    "bin": "snu",
     "homepage": "https://www.npmjs.com/package/@snutils/snu",
     "version_cmd": "snu --version",
     "allowed_tools": ["Bash(snu:*)", "Read", "Write", "Edit(./**)"],
     "script_commands": ["snu run"],
+    "raw_commands": ["snu rest"],
+    "guards": [
+        { "kind": "confirm", "refusal": "is destructive: pass --confirm|Code: E_(CONFIRM_REQUIRED|INSTANCE_CHANGED)|Developer approval is required", "flags": ["--confirm", "--force", "--yes"] }
+    ],
     "env": [],
     "setup": "npm install -g @snutils/snu. Sign in to the instance as the same user as SNB_USER in the browser where the SN Utils extension runs, start the bridge with snu serve --detach, and check snu context shows the instance as active."
 }
