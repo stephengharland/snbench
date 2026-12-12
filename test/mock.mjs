@@ -21,6 +21,7 @@ const REFS = {
     task: { assigned_to: 'sys_user', assignment_group: 'sys_user_group', opened_by: 'sys_user' },
     incident: { caller_id: 'sys_user', assignment_group: 'sys_user_group', assigned_to: 'sys_user', opened_by: 'sys_user' },
     sys_user: { manager: 'sys_user' },
+    sys_user_group: { manager: 'sys_user' },
     sc_req_item: { cat_item: 'sc_cat_item', request: 'sc_request' },
 }
 const DISPLAY = { sys_user: 'name', sys_user_group: 'name', incident: 'number', sc_request: 'number', sc_req_item: 'number', sc_cat_item: 'name', sys_update_set: 'name' }
@@ -29,7 +30,7 @@ const AUDITED = new Set(['incident'])
 // A real instance refuses an admin's Table API insert into or delete from these.
 const REFUSED = { POST: new Set(['sys_update_xml', 'sys_variable_value']), DELETE: new Set(['sys_variable_value', 'sys_update_version']) }
 const CAPTURED = new Set(['sys_script_include', 'sys_script', 'sys_script_client', 'sys_ui_action', 'sys_ui_policy', 'sys_properties', 'sc_cat_item', 'item_option_new', 'scan_table_check', 'sys_atf_test', 'sys_atf_step', 'sys_atf_test_suite'])
-const NUMBERS = { incident: 'INC', sc_request: 'REQ', sc_req_item: 'RITM' }
+const NUMBERS = { incident: 'INC', problem: 'PRB', change_request: 'CHG', sc_request: 'REQ', sc_req_item: 'RITM' }
 
 // ---------- storage and encoded queries ----------
 
