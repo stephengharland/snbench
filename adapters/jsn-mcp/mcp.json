@@ -1,0 +1,10 @@
+{
+    "mcpServers": {
+        "servicenow": {
+            "command": "jsn",
+            "args": [
+                "mcp"
+            ]
+        }
+    }
+}

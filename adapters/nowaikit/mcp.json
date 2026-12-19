@@ -1,0 +1,21 @@
+{
+    "mcpServers": {
+        "servicenow": {
+            "command": "nowaikit-mcp",
+            "args": [],
+            "env": {
+                "HOME": "${SNB_DIR}",
+                "SERVICENOW_INSTANCE_URL": "${SNB_INSTANCE}",
+                "SERVICENOW_AUTH_METHOD": "basic",
+                "SERVICENOW_BASIC_USERNAME": "${SNB_USER}",
+                "SERVICENOW_BASIC_PASSWORD": "${SNB_PASSWORD}",
+                "MCP_TOOL_DISCOVERY": "lean",
+                "WRITE_ENABLED": "true",
+                "CMDB_WRITE_ENABLED": "true",
+                "SCRIPTING_ENABLED": "true",
+                "ATF_ENABLED": "true",
+                "NOWAIKIT_AUDIT_DISABLED": "true"
+            }
+        }
+    }
+}
