@@ -12,7 +12,7 @@ import { scoreTicket, regrade } from '../lib/ticket-score.mjs'
 import { setupLanes, findLanes, takeLanes, pinLanes, signedInAs } from '../lib/lanes.mjs'
 import { createWorkers, removeWorkers } from '../lib/workers.mjs'
 import { installTools } from '../lib/adapter-auth.mjs'
-import { DEFAULT_AGENT, agentEnv, guards, runAgent, transcript, stopAgents, stopping, throwIfStopping } from '../lib/agents.mjs'
+import { DEFAULT_AGENT, claudeModel, agentEnv, guards, runAgent, transcript, stopAgents, stopping, throwIfStopping } from '../lib/agents.mjs'
 import { findPrompt, answerPath, found } from '../lib/find.mjs'
 import { validateOpenCode, openCodeCommand } from '../lib/opencode.mjs'
 import { validateAgy, agyCommand } from '../lib/agy.mjs'
@@ -149,6 +149,7 @@ async function run(opts) {
     if (!['claude', 'opencode', 'agy'].includes(runner)) throw new Error('--agent is claude, opencode or agy')
     if (runner !== 'claude' && opts['agent-cmd']) throw new Error('--agent-cmd is only supported with Claude')
     const model = opts.model || (runner === 'claude' ? 'haiku' : null)
+    if (runner === 'claude') claudeModel(model)
     if (runner === 'opencode') validateOpenCode(adapter, model)
     if (runner === 'agy') validateAgy(adapter, model)
     const locked = track === 'agent' && Boolean(opts.locked || isPrivate(opts['task-set']))
